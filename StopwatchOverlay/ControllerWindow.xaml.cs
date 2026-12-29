@@ -81,7 +81,7 @@ namespace StopwatchOverlay
         private void ThemeModeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (ThemeModeSelector?.SelectedItem is not ComboBoxItem selected) return;
-            var mode = selected.Content?.ToString() switch
+            var mode = selected.Tag?.ToString() switch
             {
                 "Light" => ThemeMode.Light,
                 "System" => ThemeMode.System,
@@ -138,13 +138,13 @@ namespace StopwatchOverlay
         private void PopulateScreens()
         {
             ScreenSelector.Items.Clear();
-            ScreenSelector.Items.Add(new ComboBoxItem { Content = "All Screens", Tag = null });
+            ScreenSelector.Items.Add(new ComboBoxItem { Content = "Все экраны", Tag = null });
             
             var screens = Screen.AllScreens;
             for (int i = 0; i < screens.Length; i++)
             {
                 var screen = screens[i];
-                string name = screen.Primary ? $"Screen {i + 1} (Primary)" : $"Screen {i + 1}";
+                string name = screen.Primary ? $"Экран {i + 1} (основной)" : $"Экран {i + 1}";
                 name += $" - {screen.Bounds.Width}x{screen.Bounds.Height}";
                 ScreenSelector.Items.Add(new ComboBoxItem { Content = name, Tag = screen });
             }
@@ -161,7 +161,7 @@ namespace StopwatchOverlay
                 // Flash status when hitting zero
                 if (_countdownRemaining <= TimeSpan.Zero && _countdownRemaining > TimeSpan.FromMilliseconds(-100))
                 {
-                    UpdateStatus("Time's up! (counting negative)", Brushes.Red);
+                    UpdateStatus("Время вышло! Идёт перерасход", Brushes.Red);
                 }
             }
             UpdateTimeDisplay();
@@ -264,8 +264,8 @@ namespace StopwatchOverlay
             UpdateButtonStates();
             UpdateTimeDisplay();
 
-            string[] modeNames = { "Stopwatch", "Clock", "Countdown", "Timecode" };
-            UpdateStatus($"{modeNames[_currentMode]} Mode", Brushes.DeepSkyBlue);
+            string[] modeNames = { "Секундомер", "Часы", "Обратный отсчёт", "Тайм-код" };
+            UpdateStatus($"Режим: {modeNames[_currentMode]}", Brushes.DeepSkyBlue);
         }
 
         private void StartStopButton_Click(object sender, RoutedEventArgs e)
@@ -275,10 +275,10 @@ namespace StopwatchOverlay
                 // Stop
                 _stopwatch.Stop();
                 _isRunning = false;
-                StartStopButton.Content = "▶ Start (Win+F5)";
+                StartStopButton.Content = "▶ Пуск (Win+F5)";
                 StartStopButton.Style = (Style)FindResource("StartButton");
                 UpdateButtonStates();
-                UpdateStatus("Paused", Brushes.Orange);
+                UpdateStatus("Пауза", Brushes.Orange);
 
                 RecIndicator.Visibility = Visibility.Collapsed;
                 foreach (var overlay in _overlayWindows)
@@ -302,10 +302,10 @@ namespace StopwatchOverlay
                 
                 _stopwatch.Start();
                 _isRunning = true;
-                StartStopButton.Content = "⏹ Stop (Win+F5)";
+                StartStopButton.Content = "⏹ Стоп (Win+F5)";
                 StartStopButton.Style = (Style)FindResource("StopButton");
                 UpdateButtonStates();
-                UpdateStatus("Running", Brushes.LimeGreen);
+                UpdateStatus("Идёт отсчёт", Brushes.LimeGreen);
 
                 if (ShowRecIndicatorCheckBox?.IsChecked == true)
                 {
@@ -322,7 +322,7 @@ namespace StopwatchOverlay
         {
             _stopwatch.Reset();
             _isRunning = false;
-            StartStopButton.Content = "▶ Start (Win+F5)";
+            StartStopButton.Content = "▶ Пуск (Win+F5)";
             StartStopButton.Style = (Style)FindResource("StartButton");
             
             if (_currentMode == 2)
@@ -339,7 +339,7 @@ namespace StopwatchOverlay
             
             UpdateTimeDisplay();
             UpdateButtonStates();
-            UpdateStatus("Reset", Brushes.Gray);
+            UpdateStatus("Сброшено", Brushes.Gray);
 
             RecIndicator.Visibility = Visibility.Collapsed;
             foreach (var overlay in _overlayWindows)
@@ -353,7 +353,7 @@ namespace StopwatchOverlay
             if (_currentMode == 1) return; // No lap for clock mode
 
             _lapCount++;
-            string lapTime = $"Lap {_lapCount}: {GetFormattedTime()}";
+            string lapTime = $"Отметка {_lapCount}: {GetFormattedTime()}";
             _lapTimes.Insert(0, lapTime);
             LapPlaceholder.Visibility = Visibility.Collapsed;
         }
@@ -365,8 +365,8 @@ namespace StopwatchOverlay
                 // Hide overlays
                 foreach (var overlay in _overlayWindows) overlay.Close();
                 _overlayWindows.Clear();
-                ToggleOverlayButton.Content = "👁 Show (Win+F7)";
-                UpdateStatus(_isRunning ? "Running (Overlay Hidden)" : "Overlay Hidden", 
+                ToggleOverlayButton.Content = "👁 Показать (Win+F7)";
+                UpdateStatus(_isRunning ? "Отсчёт идёт (таймер скрыт)" : "Таймер скрыт", 
                     _isRunning ? Brushes.LimeGreen : Brushes.Gray);
             }
             else
@@ -374,7 +374,7 @@ namespace StopwatchOverlay
                 // Show overlays
                 var selectedItem = ScreenSelector.SelectedItem as ComboBoxItem;
                 
-                if (selectedItem?.Tag == null) // "All Screens"
+                if (selectedItem?.Tag == null) // "Все экраны"
                 {
                     foreach (var screen in Screen.AllScreens)
                     {
@@ -391,8 +391,8 @@ namespace StopwatchOverlay
                     StartStopButton_Click(sender, e);
                 }
 
-                ToggleOverlayButton.Content = "🙈 Hide (Win+F7)";
-                UpdateStatus($"Overlay visible on {_overlayWindows.Count} screen(s)", Brushes.DeepSkyBlue);
+                ToggleOverlayButton.Content = "🙈 Скрыть (Win+F7)";
+                UpdateStatus($"Таймер на экранах: {_overlayWindows.Count}", Brushes.DeepSkyBlue);
             }
         }
 
@@ -448,7 +448,7 @@ namespace StopwatchOverlay
         private void PositionOverlay(OverlayWindow overlay, Screen screen)
         {
             var bounds = screen.Bounds;
-            var position = (PositionSelector.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Top Center";
+            var position = (PositionSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Top Center";
 
             overlay.UpdateLayout();
             var dpiScale = GetDpiScaleForScreen(screen);
@@ -549,7 +549,7 @@ namespace StopwatchOverlay
             if (LightRingBrightnessLabel != null)
                 LightRingBrightnessLabel.Text = $"{(int)LightRingBrightnessSlider.Value}%";
             if (LightRingWidthLabel != null)
-                LightRingWidthLabel.Text = $"{(int)LightRingWidthSlider.Value}px";
+                LightRingWidthLabel.Text = $"{(int)LightRingWidthSlider.Value} пкс";
             
             UpdateLightRingSettings();
         }
@@ -566,7 +566,7 @@ namespace StopwatchOverlay
 
             var selectedItem = ScreenSelector.SelectedItem as ComboBoxItem;
             
-            if (selectedItem?.Tag == null) // "All Screens"
+            if (selectedItem?.Tag == null) // "Все экраны"
             {
                 foreach (var screen in Screen.AllScreens)
                 {
@@ -642,7 +642,7 @@ namespace StopwatchOverlay
 
         private Color GetColorFromSelection(System.Windows.Controls.ComboBox comboBox)
         {
-            var selection = (comboBox?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "White";
+            var selection = (comboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "White";
             return selection switch
             {
                 "White" => Colors.White,

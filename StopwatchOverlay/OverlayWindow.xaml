@@ -1,7 +1,7 @@
 <Window x:Class="StopwatchOverlay.OverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Stopwatch Overlay"
+        Title="Таймер поверх окон"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
