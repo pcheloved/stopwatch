@@ -64,6 +64,10 @@ namespace StopwatchOverlay
 
             InitializeComponent();
 
+            double workAreaHeight = SystemParameters.WorkArea.Height;
+            MinHeight = Math.Min(MinHeight, workAreaHeight);
+            Height = Math.Min(Height, workAreaHeight);
+
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             _timer.Tick += Timer_Tick;
 
@@ -161,7 +165,7 @@ namespace StopwatchOverlay
                 // Flash status when hitting zero
                 if (_countdownRemaining <= TimeSpan.Zero && _countdownRemaining > TimeSpan.FromMilliseconds(-100))
                 {
-                    UpdateStatus("Время вышло! Идёт перерасход", Brushes.Red);
+                    UpdateStatus("Время вышло. Отсчёт продолжается", Brushes.Red);
                 }
             }
             UpdateTimeDisplay();
