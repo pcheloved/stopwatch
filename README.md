@@ -78,7 +78,7 @@ The app requires the .NET 8.0 Desktop Runtime:
 |---|---|
 | **Stopwatch** | Elapsed time with start / stop / reset |
 | **Clock** | Real-time clock (optional blinking colon) |
-| **Countdown** | Configurable countdown, continues into negative |
+| **Countdown** | Configurable countdown that stops at zero and flashes the timer display |
 | **Timecode** | Frame-accurate display (HH:MM:SS:FF) |
 
 ---

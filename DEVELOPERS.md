@@ -66,7 +66,7 @@ The application supports four display modes:
 
 1. **Stopwatch** — Elapsed time counter with start/stop/reset
 2. **Clock** — Real-time clock display with optional colon blink
-3. **Countdown** — Configurable countdown timer (continues into negative)
+3. **Countdown** — Configurable timer measured by elapsed stopwatch time. It stops at zero and flashes the controller and overlay displays.
 4. **Timecode** — Frame-accurate timecode display (HH:MM:SS:FF)
 
 ## Hotkeys

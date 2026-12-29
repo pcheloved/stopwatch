@@ -59,7 +59,8 @@
         </StackPanel>
 
         <!-- Current Time Display -->
-        <Border Grid.Row="3" Background="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" 
+        <Border x:Name="TimeDisplayBorder" Grid.Row="3"
+                Background="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"
                 CornerRadius="8" Padding="15" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>

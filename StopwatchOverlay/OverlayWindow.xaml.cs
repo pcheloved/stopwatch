@@ -49,6 +49,12 @@ namespace StopwatchOverlay
             TimeTextShadow4.Text = timeText;
         }
 
+        internal void SetCountdownFlash(Brush foreground, Brush background)
+        {
+            TimeText.Foreground = foreground;
+            OverlayBorder.Background = background;
+        }
+
         public void ApplySettings(Color textColor, Color borderColor, int fontSize, int borderWidth, string fontFamily, double backgroundOpacity)
         {
             // Apply font family

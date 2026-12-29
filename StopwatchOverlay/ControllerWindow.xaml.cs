@@ -45,8 +45,14 @@ namespace StopwatchOverlay
         
         // Mode: 0=Stopwatch, 1=Clock, 2=Countdown, 3=Timecode
         private int _currentMode = 0;
-        private TimeSpan _countdownDuration = TimeSpan.FromMinutes(5);
+        private TimeSpan _countdownDuration;
+        private TimeSpan _countdownStartElapsed;
         private TimeSpan _countdownRemaining;
+        private bool _countdownFinished;
+        private bool _countdownFlashInverted;
+        private readonly Brush _normalTimeForeground;
+        private Brush CountdownFlashForeground => _countdownFlashInverted ? Brushes.DarkRed : Brushes.White;
+        private Brush CountdownFlashBackground => _countdownFlashInverted ? Brushes.White : Brushes.DarkRed;
         private bool _colonVisible = true;
         private int _timeFormat = 0; // 0=HH:MM:SS.t, 1=HH:MM:SS, 2=MM:SS.t, 3=MM:SS
         private int _frameRate = 30;
@@ -63,6 +69,7 @@ namespace StopwatchOverlay
             #pragma warning restore WPF0001
 
             InitializeComponent();
+            _normalTimeForeground = TimeDisplay.Foreground;
 
             double workAreaHeight = SystemParameters.WorkArea.Height;
             MinHeight = Math.Min(MinHeight, workAreaHeight);
@@ -159,20 +166,66 @@ namespace StopwatchOverlay
 
         private void Timer_Tick(object? sender, EventArgs e)
         {
-            if (_currentMode == 2 && _isRunning) // Countdown mode
-            {
-                _countdownRemaining -= TimeSpan.FromMilliseconds(50);
-                // Flash status when hitting zero
-                if (_countdownRemaining <= TimeSpan.Zero && _countdownRemaining > TimeSpan.FromMilliseconds(-100))
-                {
-                    UpdateStatus("Время вышло. Отсчёт продолжается", Brushes.Red);
-                }
-            }
+            UpdateCountdown();
             UpdateTimeDisplay();
+        }
+
+        private void UpdateCountdown()
+        {
+            if (_currentMode != 2 || !_isRunning) return;
+
+            // Dispatcher ticks refresh the display; the stopwatch measures elapsed time.
+            var elapsed = _stopwatch.Elapsed - _countdownStartElapsed;
+            _countdownRemaining = _countdownDuration - elapsed;
+            if (_countdownRemaining <= TimeSpan.Zero)
+            {
+                _countdownRemaining = TimeSpan.Zero;
+                StopTimer();
+                _countdownFinished = true;
+                ShowCountdownFlash();
+                UpdateStatus("Время вышло", Brushes.Red);
+            }
+        }
+
+        private void PrepareCountdown()
+        {
+            int.TryParse(CountdownMinutes.Text, out int minutes);
+            int.TryParse(CountdownSeconds.Text, out int seconds);
+            var duration = TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(seconds);
+            _countdownDuration = duration > TimeSpan.Zero ? duration : TimeSpan.Zero;
+            _countdownRemaining = _countdownDuration;
+            _countdownStartElapsed = _stopwatch.Elapsed;
+        }
+
+        private void ShowCountdownFlash()
+        {
+            TimeDisplay.Foreground = CountdownFlashForeground;
+            TimeDisplayBorder.Background = CountdownFlashBackground;
+            foreach (var overlay in _overlayWindows)
+            {
+                overlay.SetCountdownFlash(CountdownFlashForeground, CountdownFlashBackground);
+            }
+        }
+
+        private void ClearCountdownFlash()
+        {
+            if (!_countdownFinished) return;
+
+            _countdownFinished = false;
+            _countdownFlashInverted = false;
+            TimeDisplay.Foreground = _normalTimeForeground;
+            TimeDisplayBorder.SetResourceReference(Border.BackgroundProperty, SystemColors.ControlDarkBrushKey);
+            ApplyAllOverlaySettings();
         }
 
         private void BlinkTimer_Tick(object? sender, EventArgs e)
         {
+            if (_countdownFinished)
+            {
+                _countdownFlashInverted = !_countdownFlashInverted;
+                ShowCountdownFlash();
+            }
+
             if (BlinkColonCheckBox?.IsChecked == true && _currentMode == 1) // Clock mode
             {
                 _colonVisible = !_colonVisible;
@@ -224,17 +277,17 @@ namespace StopwatchOverlay
                     };
 
                 case 2: // Countdown
-                    var remaining = _countdownRemaining;
-                    bool isNegative = remaining < TimeSpan.Zero;
-                    var absRemaining = isNegative ? remaining.Negate() : remaining;
-                    string sign = isNegative ? "-" : "";
+                    long displayUnit = _timeFormat is 1 or 3
+                        ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerSecond / 10;
+                    // Keep the last displayed unit until the countdown actually finishes.
+                    long ticks = _countdownRemaining.Ticks;
+                    var remaining = TimeSpan.FromTicks((ticks + displayUnit - 1) / displayUnit * displayUnit);
                     return _timeFormat switch
                     {
-                        0 => $"{sign}{(int)absRemaining.TotalHours:D2}:{absRemaining.Minutes:D2}:{absRemaining.Seconds:D2}.{absRemaining.Milliseconds / 100:D1}",
-                        1 => $"{sign}{(int)absRemaining.TotalHours:D2}:{absRemaining.Minutes:D2}:{absRemaining.Seconds:D2}",
-                        2 => $"{sign}{(int)absRemaining.TotalMinutes:D2}:{absRemaining.Seconds:D2}.{absRemaining.Milliseconds / 100:D1}",
-                        3 => $"{sign}{(int)absRemaining.TotalMinutes:D2}:{absRemaining.Seconds:D2}",
-                        _ => $"{sign}{absRemaining.Hours:D2}:{absRemaining.Minutes:D2}:{absRemaining.Seconds:D2}.{absRemaining.Milliseconds / 100:D1}"
+                        1 => $"{(int)remaining.TotalHours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}",
+                        2 => $"{(long)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}.{remaining.Milliseconds / 100:D1}",
+                        3 => $"{(long)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}",
+                        _ => $"{(int)remaining.TotalHours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}.{remaining.Milliseconds / 100:D1}"
                     };
 
                 case 3: // Timecode (with frames)
@@ -259,50 +312,50 @@ namespace StopwatchOverlay
         {
             if (CountdownPanel == null) return;
 
+            ClearCountdownFlash();
             if (StopwatchModeRadio?.IsChecked == true) _currentMode = 0;
             else if (ClockModeRadio?.IsChecked == true) _currentMode = 1;
             else if (CountdownModeRadio?.IsChecked == true) _currentMode = 2;
             else if (TimecodeModeRadio?.IsChecked == true) _currentMode = 3;
 
+            if (_currentMode == 2) PrepareCountdown();
             CountdownPanel.Visibility = _currentMode == 2 ? Visibility.Visible : Visibility.Collapsed;
             UpdateButtonStates();
-            UpdateTimeDisplay();
 
             string[] modeNames = { "Секундомер", "Часы", "Обратный отсчёт", "Тайм-код" };
             UpdateStatus($"Режим: {modeNames[_currentMode]}", Brushes.DeepSkyBlue);
+            UpdateCountdown();
+            UpdateTimeDisplay();
+        }
+
+        private void StopTimer()
+        {
+            _stopwatch.Stop();
+            _isRunning = false;
+            StartStopButton.Content = "▶ Пуск (Win+F5)";
+            StartStopButton.Style = (Style)FindResource("StartButton");
+            RecIndicator.Visibility = Visibility.Collapsed;
+            foreach (var overlay in _overlayWindows)
+            {
+                overlay.SetRecIndicatorVisible(false);
+            }
         }
 
         private void StartStopButton_Click(object sender, RoutedEventArgs e)
         {
             if (_isRunning)
             {
-                // Stop
-                _stopwatch.Stop();
-                _isRunning = false;
-                StartStopButton.Content = "▶ Пуск (Win+F5)";
-                StartStopButton.Style = (Style)FindResource("StartButton");
-                UpdateButtonStates();
-                UpdateStatus("Пауза", Brushes.Orange);
-
-                RecIndicator.Visibility = Visibility.Collapsed;
-                foreach (var overlay in _overlayWindows)
+                UpdateCountdown();
+                if (!_countdownFinished)
                 {
-                    overlay.SetRecIndicatorVisible(false);
+                    StopTimer();
+                    UpdateStatus("Пауза", Brushes.Orange);
                 }
             }
             else
             {
-                // Start
-                if (_currentMode == 2) // Countdown
-                {
-                    if (!_isRunning)
-                    {
-                        int.TryParse(CountdownMinutes.Text, out int mins);
-                        int.TryParse(CountdownSeconds.Text, out int secs);
-                        _countdownDuration = TimeSpan.FromMinutes(mins) + TimeSpan.FromSeconds(secs);
-                        _countdownRemaining = _countdownDuration;
-                    }
-                }
+                ClearCountdownFlash();
+                if (_currentMode == 2) PrepareCountdown();
                 
                 _stopwatch.Start();
                 _isRunning = true;
@@ -319,23 +372,17 @@ namespace StopwatchOverlay
                         overlay.SetRecIndicatorVisible(true);
                     }
                 }
+                UpdateCountdown();
             }
+            UpdateTimeDisplay();
         }
 
         private void ResetButton_Click(object sender, RoutedEventArgs e)
         {
             _stopwatch.Reset();
-            _isRunning = false;
-            StartStopButton.Content = "▶ Пуск (Win+F5)";
-            StartStopButton.Style = (Style)FindResource("StartButton");
-            
-            if (_currentMode == 2)
-            {
-                int.TryParse(CountdownMinutes.Text, out int mins);
-                int.TryParse(CountdownSeconds.Text, out int secs);
-                _countdownDuration = TimeSpan.FromMinutes(mins) + TimeSpan.FromSeconds(secs);
-                _countdownRemaining = _countdownDuration;
-            }
+            StopTimer();
+            ClearCountdownFlash();
+            if (_currentMode == 2) PrepareCountdown();
             
             _lapTimes.Clear();
             _lapCount = 0;
@@ -344,12 +391,6 @@ namespace StopwatchOverlay
             UpdateTimeDisplay();
             UpdateButtonStates();
             UpdateStatus("Сброшено", Brushes.Gray);
-
-            RecIndicator.Visibility = Visibility.Collapsed;
-            foreach (var overlay in _overlayWindows)
-            {
-                overlay.SetRecIndicatorVisible(false);
-            }
         }
 
         private void LapButton_Click(object sender, RoutedEventArgs e)
@@ -370,8 +411,11 @@ namespace StopwatchOverlay
                 foreach (var overlay in _overlayWindows) overlay.Close();
                 _overlayWindows.Clear();
                 ToggleOverlayButton.Content = "👁 Показать (Win+F7)";
-                UpdateStatus(_isRunning ? "Отсчёт идёт (таймер скрыт)" : "Таймер скрыт", 
-                    _isRunning ? Brushes.LimeGreen : Brushes.Gray);
+                if (!_countdownFinished)
+                {
+                    UpdateStatus(_isRunning ? "Отсчёт идёт (таймер скрыт)" : "Таймер скрыт",
+                        _isRunning ? Brushes.LimeGreen : Brushes.Gray);
+                }
             }
             else
             {
@@ -390,13 +434,16 @@ namespace StopwatchOverlay
                     CreateOverlayForScreen(screen);
                 }
 
-                if (AutoStartCheckBox?.IsChecked == true && !_isRunning && _currentMode != 1)
+                if (AutoStartCheckBox?.IsChecked == true && !_isRunning && !_countdownFinished && _currentMode != 1)
                 {
                     StartStopButton_Click(sender, e);
                 }
 
                 ToggleOverlayButton.Content = "🙈 Скрыть (Win+F7)";
-                UpdateStatus($"Таймер на экранах: {_overlayWindows.Count}", Brushes.DeepSkyBlue);
+                if (!_countdownFinished)
+                {
+                    UpdateStatus($"Таймер на экранах: {_overlayWindows.Count}", Brushes.DeepSkyBlue);
+                }
             }
         }
 
@@ -642,6 +689,10 @@ namespace StopwatchOverlay
             var bgOpacity = (BackgroundOpacitySlider?.Value ?? 50) / 100.0;
 
             overlay.ApplySettings(textColor, borderColor, fontSize, borderWidth, fontFamily, bgOpacity);
+            if (_countdownFinished)
+            {
+                overlay.SetCountdownFlash(CountdownFlashForeground, CountdownFlashBackground);
+            }
         }
 
         private Color GetColorFromSelection(System.Windows.Controls.ComboBox comboBox)
