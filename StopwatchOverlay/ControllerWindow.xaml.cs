@@ -197,6 +197,20 @@ namespace StopwatchOverlay
             _countdownStartElapsed = _stopwatch.Elapsed;
         }
 
+        private void CountdownDuration_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_currentMode != 2 || _isRunning) return;
+
+            if (_countdownFinished)
+            {
+                ClearCountdownFlash();
+                UpdateStatus("Режим: Обратный отсчёт", Brushes.DeepSkyBlue);
+            }
+
+            PrepareCountdown();
+            UpdateTimeDisplay();
+        }
+
         private void ShowCountdownFlash()
         {
             TimeDisplay.Foreground = CountdownFlashForeground;
